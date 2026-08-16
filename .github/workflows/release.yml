@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,8 +68,6 @@ jobs:
 
       - name: Keep only the newest 5 releases and tags
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $keep = 5
           $rows = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,createdAt --jq '.[] | [.createdAt, .tagName] | @tsv'
