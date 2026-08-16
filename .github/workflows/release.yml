@@ -2,26 +2,48 @@ name: release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - master
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
 
+      - name: Bump version tag
+        shell: pwsh
+        run: |
+          $tags = git tag --list 'v*' --sort=-version:refname
+          $latest = $tags | Select-Object -First 1
+          if ($latest -match '^v?(\d+)\.(\d+)\.(\d+)$') {
+            $newTag = 'v{0}.{1}.{2}' -f [int]$Matches[1], [int]$Matches[2], ([int]$Matches[3] + 1)
+          } else {
+            $newTag = 'v0.1.0'
+          }
+          Write-Host "Latest tag: $latest -> new tag: $newTag"
+          gh api -X POST "repos/$env:GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$newTag" -f "sha=$env:GITHUB_SHA"
+          "NEW_TAG=$newTag" | Add-Content -Path $env:GITHUB_ENV
+
       - name: Build binaries
         shell: pwsh
-        run: .\build.ps1 -Version "${{ github.ref_name }}"
+        run: .\build.ps1 -Version "$env:NEW_TAG"
 
       - name: Package release assets
         shell: pwsh
@@ -35,7 +57,29 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.NEW_TAG }}
+          name: ${{ env.NEW_TAG }}
           files: |
             webdav-service-shell-windows-amd64.zip
             webdav-service-manager-windows-amd64.zip
             checksums.txt
+
+      - name: Keep only the newest 5 releases and tags
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $keep = 5
+          $rows = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,createdAt --jq '.[] | [.createdAt, .tagName] | @tsv'
+          $items = @($rows | ForEach-Object {
+            $parts = $_ -split "`t"
+            [pscustomobject]@{ CreatedAt = [datetime]$parts[0]; Tag = $parts[1] }
+          } | Sort-Object CreatedAt -Descending)
+          if ($items.Count -le $keep) {
+            Write-Host "No pruning needed ($($items.Count) releases)."
+            exit 0
+          }
+          foreach ($old in $items | Select-Object -Skip $keep) {
+            Write-Host "Deleting old release and tag: $($old.Tag)"
+            gh release delete $old.Tag --repo $env:GITHUB_REPOSITORY --yes --cleanup-tag
+          }

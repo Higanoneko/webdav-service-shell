@@ -210,10 +210,18 @@ Shell 更新默认从 `higanoneko/webdav-service-shell` 的 GitHub Release 下�
 `shell.repo` / `shell.asset` 覆盖即可。建议发布时附带 `*checksums*.txt`
 （`<sha256>  <asset-name>` 格式），Manager 会用它校验下载完整性。
 
-仓库自带的 [release 工作流](.github/workflows/release.yml) 会在推送 `v*`
-标签时构建两个二进制，打包出 `webdav-service-shell-windows-amd64.zip` 与
-`webdav-service-manager-windows-amd64.zip`，并生成 `checksums.txt` 发布到
-GitHub Release，Manager 可直接用于更新。
+仓库自带的 [release 工作流](.github/workflows/release.yml) 会在推送
+`master`/`main`（或手动触发）时自动完成：
+
+1. 读取最新的 `v*` 标签并自动 bump patch 生成新标签（如 `v1.0.0` →
+   `v1.0.1`），推送到远端；
+2. 用该版本号构建两个二进制，打包
+   `webdav-service-shell-windows-amd64.zip` /
+   `webdav-service-manager-windows-amd64.zip` 并生成 `checksums.txt`，
+   创建 GitHub Release；
+3. 只保留最新 5 个 Release 与对应 Tag，更旧的 Release 和 Tag 自动删除。
+
+Manager 可直接用该 Release 更新。
 
 ## Windows Service 生命周期（Shell 内部）
 
