@@ -1,0 +1,41 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build binaries
+        shell: pwsh
+        run: .\build.ps1 -Version "${{ github.ref_name }}"
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          Compress-Archive -Path .\WebDAV-Service-Shell.exe -DestinationPath .\webdav-service-shell-windows-amd64.zip -Force
+          Compress-Archive -Path .\WebDAV-Service-Manager.exe -DestinationPath .\webdav-service-manager-windows-amd64.zip -Force
+          Get-FileHash -Algorithm SHA256 .\webdav-service-shell-windows-amd64.zip, .\webdav-service-manager-windows-amd64.zip |
+            ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) } |
+            Set-Content -Encoding ascii .\checksums.txt
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            webdav-service-shell-windows-amd64.zip
+            webdav-service-manager-windows-amd64.zip
+            checksums.txt

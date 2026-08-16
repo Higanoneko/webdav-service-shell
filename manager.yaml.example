@@ -1,0 +1,26 @@
+# Optional configuration for WebDAV-Service-Manager.
+# Copy this file to manager.yaml next to the Manager executable and adjust
+# the values to match your deployment.
+
+baseDir: ""                 # deployment directory (default: Manager exe dir)
+
+shell:
+  repo: "higanoneko/webdav-service-shell"   # GitHub owner/repo publishing Shell releases
+  asset: "webdav-service-shell-windows-amd64.zip"
+  file: "WebDAV-Service-Shell.exe"
+
+webdav:
+  repo: "hacdias/webdav"
+  asset: "windows-amd64-webdav.zip"
+  file: "webdav.exe"
+  config: ""                # webdav config.yaml path passed to the service (default: <baseDir>/config.yaml)
+
+github:
+  # "off"     -> direct GitHub only
+  # "auto"    -> try direct first, then each proxy below
+  # <URL>     -> use only this proxy prefix, e.g. "https://gh-proxy.com/"
+  mode: "auto"
+  proxies:
+    - "https://gh-proxy.org/"
+    - "https://ghfast.top/"
+    - "https://mirror.ghproxy.com/"
