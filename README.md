@@ -1,12 +1,15 @@
 # WebDAV Service Shell
 
-一个纯 Go 编写的 Windows WebDAV 服务工具集，采用 **双 Binary 模式**：
+**English** | [中文](README_ZH.md)
 
-- **WebDAV-Service-Shell**：真正的 Windows 服务（SCM 管理它），把
-  [hacdias/webdav](https://github.com/hacdias/webdav/) 的 `webdav.exe` 包装成
-  由 SCM（Service Control Manager）管理的标准 Windows 服务。
-- **WebDAV-Service-Manager**：管理 Shell 与 WebDAV 程序本地的更新，同时负责
-  服务的安装 / 卸载 / 启停，更新支持 GitHub 代理下载。
+A Windows WebDAV service toolkit written in pure Go, using a **two-binary design**:
+
+- **WebDAV-Service-Shell** — the real Windows service (managed by SCM), wrapping
+  [hacdias/webdav](https://github.com/hacdias/webdav/)'s `webdav.exe` into a standard
+  Windows service managed by the Service Control Manager (SCM).
+- **WebDAV-Service-Manager** — manages local updates of the Shell and the WebDAV
+  binary, and handles service install / uninstall / start / stop. Updates support
+  GitHub proxy downloads.
 
 ```text
 +-------------------------------------+
@@ -17,50 +20,53 @@
                    | SCM (CreateService / Start / Stop)
                    v
 +-------------------------------------+
-| WebDAV-Service-Shell.exe            |  <- 真正的 Windows Service
+| WebDAV-Service-Shell.exe            |  <- real Windows Service
 +------------------+------------------+
-                   | CreateProcess（隐藏控制台）
+                   | CreateProcess (hidden console)
                    v
 +-------------------------------------+
-| webdav.exe --config config.yaml     |  <- hacdias/webdav 子进程
+| webdav.exe --config config.yaml     |  <- hacdias/webdav child process
 +------------------+------------------+
                    | stdout / stderr
                    v
               logs\webdav.log
 ```
 
-## 目录结构（部署形态）
+## Deployment layout
 
 ```text
 D:\Tools\Enviroments\webdav\
 |-- WebDAV-Service-Manager.exe
 |-- WebDAV-Service-Shell.exe
-|-- webdav.exe              <- hacdias/webdav 官方二进制
-|-- config.yaml             <- hacdias/webdav 配置文件
-|-- manager.yaml            <-（可选）Manager 配置
-|-- versions.json           <-（自动生成）本地版本记录
-|-- updates\                <-（自动生成）更新临时目录
+|-- webdav.exe              <- hacdias/webdav official binary
+|-- config.yaml             <- hacdias/webdav config file
+|-- manager.yaml            <- (optional) Manager configuration
+|-- versions.json           <- (auto-generated) local version record
+|-- updates\                <- (auto-generated) update temp directory
 +-- logs\
     +-- webdav.log
 ```
 
-所有路径都由二进制根据自身 EXE 位置推导（`os.Executable()`），不硬编码、不依赖
-服务默认工作目录 `C:\Windows\System32`。
+All paths are derived by the binaries from their own executable location
+(`os.Executable()`). Nothing is hard-coded, and nothing depends on the service's
+default working directory `C:\Windows\System32`.
 
-## 获取 webdav.exe（hacdias/webdav）
+## Getting webdav.exe (hacdias/webdav)
 
-推荐用 Go 工具链直接安装：
+Install directly with the Go toolchain (recommended):
 
 ```powershell
 go install github.com/hacdias/webdav/v5@latest
 ```
 
-也可以从 [Releases 页面](https://github.com/hacdias/webdav/releases) 下载
-`windows-amd64-webdav.zip`，解压出 `webdav.exe` 放到部署目录。
+Or download `windows-amd64-webdav.zip` from the
+[Releases page](https://github.com/hacdias/webdav/releases), extract `webdav.exe`
+and put it in the deployment directory.
 
-## 编写 config.yaml（hacdias/webdav 格式）
+## Writing config.yaml (hacdias/webdav format)
 
-`config.yaml` 是 hacdias/webdav 自己的配置文件，支持 YAML/JSON/TOML。最小示例：
+`config.yaml` is hacdias/webdav's own config file and supports YAML/JSON/TOML.
+Minimal example:
 
 ```yaml
 address: 0.0.0.0
@@ -77,71 +83,77 @@ log:
     - stderr
 ```
 
-完整字段说明见 [hacdias/webdav 官方 README](https://github.com/hacdias/webdav/)。
+See the [hacdias/webdav README](https://github.com/hacdias/webdav/) for the full
+field reference.
 
-## 编译
+## Building
 
 ```powershell
-# 本地开发版（Version 为 dev）
+# Local dev build (Version = dev)
 .\build.ps1
 
-# 发布版：注入版本号
+# Release build: inject the version number
 .\build.ps1 -Version v0.2.0
-# 或设置环境变量
+# or set the environment variable
 $env:WEBDAV_SERVICE_VERSION = 'v0.2.0'
 .\build.ps1
 ```
 
-产出 `WebDAV-Service-Shell.exe` 与 `WebDAV-Service-Manager.exe`。
+Produces `WebDAV-Service-Shell.exe` and `WebDAV-Service-Manager.exe`.
 
-## 服务安装 / 卸载
+## Installing / uninstalling the service
 
-Manager 会自动请求管理员权限（UAC），无需手动“以管理员身份运行”：
+The Manager requests administrator rights (UAC) automatically — no need to run it
+"as administrator" manually:
 
 ```powershell
-.\WebDAV-Service-Manager.exe install      # 校验文件 -> 重建服务 -> 配置 Recovery -> 启动
-.\WebDAV-Service-Manager.exe uninstall    # 停止 -> 删除服务（含旧版 tiny_webdav_server）
-.\WebDAV-Service-Manager.exe status       # 服务状态 + 本地组件版本（无需管理员）
+.\WebDAV-Service-Manager.exe install      # validate files -> recreate service -> configure Recovery -> start
+.\WebDAV-Service-Manager.exe uninstall    # stop -> delete service (also removes legacy tiny_webdav_server)
+.\WebDAV-Service-Manager.exe status       # service status + local component versions (no admin required)
 .\WebDAV-Service-Manager.exe start
 .\WebDAV-Service-Manager.exe stop
 .\WebDAV-Service-Manager.exe restart
 
-# 让 webdav 服务启动时使用指定的 config.yaml（默认是 Shell 同目录下的 config.yaml）
+# Use a specific config.yaml when the webdav service starts (default: config.yaml next to the Shell)
 .\WebDAV-Service-Manager.exe install --webdav-config "D:\Tools\Enviroments\webdav\config.yaml"
 ```
 
-也可以在 `manager.yaml` 里配置（安装时自动生效，命令行 `--webdav-config` 优先）：
+You can also configure it in `manager.yaml` (applied automatically at install
+time; `--webdav-config` takes precedence):
 
 ```yaml
 webdav:
   config: "D:\Tools\Enviroments\webdav\config.yaml"
 ```
 
-安装时 Manager 会：
+During install, the Manager:
 
-- 校验 `WebDAV-Service-Shell.exe`、`webdav.exe` 以及配置文件（默认 `config.yaml`，
-  也可用 `--webdav-config` 指定其他路径）存在；
-- 若旧服务存在则停止并删除（同时清理旧版 `tiny_webdav_server`）；
-- 创建服务：Name `webdav_service_shell`、Display Name `WebDAV Service Shell`、
-  Startup Type `Automatic`；
-- 默认把 `<webdav.exe 所在目录>\config.yaml` 的**绝对路径**写入 SCM 的 Binary
-  Path，服务启动时即 `webdav.exe --config <该路径>`；该路径随实际部署目录动态
-  变化，不锁死任何固定目录，且文件不存在时安装会直接报错提示；
-- 指定了 `--webdav-config` 或 `manager.yaml` 的 `webdav.config` 时，用对应路径
-  替换默认值；
-- 配置 SCM Recovery：失败第 1/2/3 次均 60 秒后重启，失败计数 86400 秒后清零；
-- 启动服务并等待进入 Running。
+- validates that `WebDAV-Service-Shell.exe`, `webdav.exe` and the config file
+  exist (default `config.yaml`, or the path given via `--webdav-config`);
+- stops and deletes any existing service (also cleaning up the legacy
+  `tiny_webdav_server`);
+- creates the service with Name `webdav_service_shell`, Display Name
+  `WebDAV Service Shell`, Startup Type `Automatic`;
+- writes the **absolute path** of `<webdav.exe directory>\config.yaml` into the
+  SCM Binary Path, so the service launches `webdav.exe --config <path>` on start.
+  The path follows the actual deployment directory and is never locked to a fixed
+  location; install fails with an error if the file is missing;
+- uses the path from `--webdav-config` or `webdav.config` in `manager.yaml` when
+  either is provided;
+- configures SCM Recovery: restart after 60 seconds on the 1st/2nd/3rd failure,
+  failure counter reset after 86400 seconds;
+- starts the service and waits until it enters Running.
 
-## 更新 Shell 与 WebDAV
+## Updating the Shell and WebDAV
 
 ```powershell
-# 只检查，不改动任何文件
+# Check only, change nothing
 .\WebDAV-Service-Manager.exe check
 
-# 更新两个组件（自动提权，停服务 -> 替换 -> 重启服务）
+# Update both components (auto-elevates: stop service -> replace -> restart service)
 .\WebDAV-Service-Manager.exe update
 
-# 只更新 WebDAV；强制重装；指定版本；指定代理模式
+# Update WebDAV only; force reinstall; pin a version; choose proxy mode
 .\WebDAV-Service-Manager.exe update --component webdav
 .\WebDAV-Service-Manager.exe update --force
 .\WebDAV-Service-Manager.exe update --target v5.14.2
@@ -149,51 +161,56 @@ webdav:
 .\WebDAV-Service-Manager.exe update --proxy https://gh-proxy.com/
 ```
 
-### 更新流程
+### Update flow
 
-1. 读取本地版本：优先读 `versions.json` 侧车文件，缺失时执行
-   `WebDAV-Service-Shell.exe --version` / `webdav.exe version` 解析；
-2. 查询 GitHub Release（`latest` 或 `--target` 指定 tag）；
-3. 若本地版本与目标版本一致且未加 `--force`，跳过；
-4. 停掉服务（若在运行）；
-5. 下载发布资产（支持代理回退），校验大小与 sha256（若 Release 附带
-   `checksums` 资产）；
-6. 解压出目标 exe，先运行 `--version` 核对版本与 tag 一致；
-7. 原子替换：旧文件先移到 `*.old`，新文件就位后删除备份；失败自动回滚；
-8. 更新 `versions.json`；
-9. 若更新前服务在运行，重新启动服务。
+1. Read the local version: prefer the `versions.json` sidecar file; if missing,
+   parse `WebDAV-Service-Shell.exe --version` / `webdav.exe version`;
+2. Query the GitHub Release (`latest`, or `--target` for a specific tag);
+3. Skip if the local version matches the target, unless `--force` is given;
+4. Stop the service if it is running;
+5. Download release assets (with proxy fallback), verify size and sha256 (if the
+   release ships a `checksums` asset);
+6. Extract the target exe, run `--version` first to confirm the version matches
+   the tag;
+7. Atomic replacement: the old file is moved to `*.old` first, the backup is
+   deleted once the new file is in place; automatic rollback on failure;
+8. Update `versions.json`;
+9. Restart the service if it was running before the update.
 
-### GitHub 代理下载
+### GitHub proxy download
 
-`github.mode` 支持三种：
+`github.mode` supports three modes:
 
-| mode | 行为 |
+| mode | behavior |
 | --- | --- |
-| `off` | 直连 GitHub |
-| `auto` | 先直连，失败后依次尝试 `github.proxies` 列表中的代理 |
-| `<URL>` | 只使用该代理前缀，如 `https://gh-proxy.com/` |
+| `off` | direct GitHub connection |
+| `auto` | try direct first, then each proxy in `github.proxies` in order |
+| `<URL>` | use only this proxy prefix, e.g. `https://gh-proxy.com/` |
 
-代理前缀会拼在原始 GitHub URL 前面，例如
-`https://gh-proxy.com/https://github.com/hacdias/webdav/releases/download/v5.14.2/windows-amd64-webdav.zip`。
-API 请求（查最新 Release）同样走代理，因此完全无法访问 GitHub 时也能更新。
+The proxy prefix is prepended to the original GitHub URL, e.g.
+`https://gh-proxy.com/https://github.com/hacdias/webdav/releases/download/v5.14.2/windows-amd64-webdav.zip`.
+API requests (latest release lookup) also go through the proxy, so updates still
+work when GitHub is completely unreachable.
 
-命令行 `--proxy` 可临时覆盖配置；默认值见 [manager.yaml.example](manager.yaml.example)。
+The `--proxy` CLI flag temporarily overrides the configuration; defaults are in
+[manager.yaml.example](manager.yaml.example).
 
-## manager.yaml（可选）
+## manager.yaml (optional)
 
-不写配置也能运行；只有需要自定义时才创建 `manager.yaml`：
+Everything works without a config file; create `manager.yaml` only when you need
+customizations:
 
 ```yaml
-baseDir: "D:\\Tools\\Enviroments\\webdav"   # 部署目录
+baseDir: "D:\\Tools\\Enviroments\\webdav"   # deployment directory
 shell:
-  repo: "your-name/webdav-service-shell"     # 发布 Shell 的 GitHub 仓库
+  repo: "your-name/webdav-service-shell"     # GitHub repo publishing the Shell
   asset: "webdav-service-shell-windows-amd64.zip"
   file: "WebDAV-Service-Shell.exe"
 webdav:
   repo: "hacdias/webdav"
   asset: "windows-amd64-webdav.zip"
   file: "webdav.exe"
-  config: ""                  # 服务启动时 webdav 使用的 config.yaml（默认：<baseDir>/config.yaml）
+  config: ""                  # config.yaml used by webdav at service start (default: <baseDir>/config.yaml)
 github:
   mode: "auto"
   proxies:
@@ -202,36 +219,68 @@ github:
     - "https://mirror.ghproxy.com/"
 ```
 
-### 自托管 Shell Release 的资产约定
+### Asset conventions for a self-hosted Shell release
 
-Shell 更新默认从 `higanoneko/webdav-service-shell` 的 GitHub Release 下载
-`webdav-service-shell-windows-amd64.zip`，压缩包内包含
-`WebDAV-Service-Shell.exe`。仓库实际地址不同时，在 `manager.yaml` 的
-`shell.repo` / `shell.asset` 覆盖即可。建议发布时附带 `*checksums*.txt`
-（`<sha256>  <asset-name>` 格式），Manager 会用它校验下载完整性。
+By default, Shell updates download `webdav-service-shell-windows-amd64.zip` from
+the `higanoneko/webdav-service-shell` GitHub Release; the archive contains
+`WebDAV-Service-Shell.exe`. If your repository lives elsewhere, override
+`shell.repo` / `shell.asset` in `manager.yaml`. Attaching a `*checksums*.txt`
+file (`<sha256>  <asset-name>` format) is recommended; the Manager uses it to
+verify download integrity.
 
-仓库自带的 [release 工作流](.github/workflows/release.yml) 会在推送
-`master`/`main`（或手动触发）时自动完成：
+The [release workflow](.github/workflows/release.yml) in this repository runs
+automatically on push to `master`/`main` (or manual trigger) and:
 
-1. 读取最新的 `v*` 标签并自动 bump patch 生成新标签（如 `v1.0.0` →
-   `v1.0.1`），推送到远端；
-2. 用该版本号构建两个二进制，打包
+1. reads the newest `v*` tag and auto-bumps the patch version to create a new tag
+   (e.g. `v1.0.0` → `v1.0.1`), pushed to the remote;
+2. builds both binaries with that version, packages
    `webdav-service-shell-windows-amd64.zip` /
-   `webdav-service-manager-windows-amd64.zip` 并生成 `checksums.txt`，
-   创建 GitHub Release；
-3. 只保留最新 5 个 Release 与对应 Tag，更旧的 Release 和 Tag 自动删除。
+   `webdav-service-manager-windows-amd64.zip`, generates `checksums.txt`, and
+   creates a GitHub Release;
+3. keeps only the newest 5 Releases and their Tags; older Releases and Tags are
+   deleted automatically.
 
-Manager 可直接用该 Release 更新。
+The Manager can update directly from that Release.
 
-## Windows Service 生命周期（Shell 内部）
+> [!NOTE]
+> Documentation-only changes (`*.md`, `docs/**`, license files) do **not**
+> trigger the release workflow.
 
-## 日志
+## Service lifecycle (Shell internals)
 
-服务日志写入 `logs\webdav.log`：Wrapper 自身的消息以 `[wrapper]` 前缀输出，
-webdav 的输出由 hacdias/webdav 的 zap 日志写入同一个文件。文件内容是 **UTF-8**
-（不存在 GBK 转换），但 hacdias/webdav 默认 `log.colors: true`，会在文件里留下
-ANSI 颜色码（形如 `ESC[34mINFO ESC[0m`，粘贴显示为 `[34mINFO[0m`）。要关掉
-颜色，在 `config.yaml` 里设置：
+### Startup
+
+```text
+SCM --> WebDAV-Service-Shell.exe --> Boot: validate webdav.exe/config.yaml --> open log
+    --> CreateProcess webdav.exe --> wait 2s startup grace --> SERVICE_RUNNING
+```
+
+If any precondition fails (missing files, log directory cannot be created,
+process failed to start, or the process exits immediately after start), the
+service never reports `SERVICE_RUNNING`.
+
+### Stop / shutdown
+
+```text
+SERVICE_CONTROL_STOP / SHUTDOWN --> SERVICE_STOP_PENDING (CheckPoint/WaitHint)
+    --> send CTRL_BREAK_EVENT to the webdav.exe process group --> wait for exit (default 12s)
+    --> TerminateProcess on timeout --> SERVICE_STOPPED
+```
+
+### Abnormal exit and SCM Recovery
+
+When `webdav.exe` exits abnormally, the Shell terminates with a non-zero exit
+code without reporting `SERVICE_STOPPED` to SCM, which triggers Recovery
+(automatic restart after 60 seconds).
+
+## Logging
+
+Service logs are written to `logs\webdav.log`: the wrapper's own messages are
+prefixed with `[wrapper]`, and webdav's output is written to the same file by
+hacdias/webdav's zap logger. The file content is **UTF-8** (no GBK conversion),
+but hacdias/webdav's default `log.colors: true` leaves ANSI color codes in the
+file (like `ESC[34mINFO ESC[0m`, displayed as `[34mINFO[0m` when pasted). To
+disable colors, set in `config.yaml`:
 
 ```yaml
 log:
@@ -242,60 +291,39 @@ log:
     - stderr
 ```
 
-或直接用 `format: json` 输出结构化 JSON 日志。若日志里的中文在 Windows
-PowerShell 5.1 / 老版记事本中显示为乱码，是查看工具按 GBK 解码 UTF-8 所致：
-新版 Shell 会在新建日志文件时写入 UTF-8 BOM 帮助识别，或改用 PowerShell 7 /
-VS Code / Notepad（新版）查看。
+Or use `format: json` for structured JSON logs. If Chinese text looks garbled in
+Windows PowerShell 5.1 / old Notepad, the viewer is decoding UTF-8 as GBK: the
+new Shell writes a UTF-8 BOM when creating a new log file to help viewers detect
+the encoding, or use PowerShell 7 / VS Code / the new Notepad instead.
 
-### 启动
-
-```text
-SCM --> WebDAV-Service-Shell.exe --> Boot：校验 webdav.exe/config.yaml --> 打开日志
-    --> CreateProcess webdav.exe --> 等待 2s 启动宽限 --> SERVICE_RUNNING
-```
-
-任何前置条件失败（文件缺失、日志目录无法创建、进程启动失败、启动后立即退出）
-都不会上报 `SERVICE_RUNNING`。
-
-### 停止 / 关机
-
-```text
-SERVICE_CONTROL_STOP / SHUTDOWN --> SERVICE_STOP_PENDING（CheckPoint/WaitHint）
-    --> 向 webdav.exe 进程组发送 CTRL_BREAK_EVENT --> 等待退出（默认 12s）
-    --> 超时 TerminateProcess --> SERVICE_STOPPED
-```
-
-### 异常退出与 SCM Recovery
-
-`webdav.exe` 异常退出时，Shell 直接以非零码终止，不向 SCM 上报
-`SERVICE_STOPPED`，从而触发 Recovery（60 秒后自动重启）。
-
-## 调试 Shell（前台模式）
+## Debugging the Shell (foreground mode)
 
 ```powershell
-# 前台运行，Ctrl+C 触发优雅停止
+# Run in foreground; Ctrl+C triggers a graceful stop
 .\WebDAV-Service-Shell.exe --foreground
 
-# 5 秒后自动触发优雅停止（无人值守验证）
+# Auto graceful stop after 5 seconds (unattended verification)
 .\WebDAV-Service-Shell.exe --foreground --stop-after=5s
 
-# 查看版本
+# Show version
 .\WebDAV-Service-Shell.exe --version
 ```
 
-## 测试
+## Testing
 
 ```powershell
 go test ./...
 go vet ./...
 ```
 
-测试覆盖：版本解析/比较、GitHub 代理候选 URL 与资产选择、Manager 配置合并、
-versions 侧车文件、更新全链路（本地 HTTP 模拟 GitHub Release：下载 -> 校验 ->
-解压 -> 替换 -> 服务重启）。
+Tests cover: version parsing/comparison, GitHub proxy candidate URLs and asset
+selection, Manager config merging, the versions sidecar file, and the full update
+chain (local HTTP mock of GitHub Releases: download -> verify -> extract ->
+replace -> service restart).
 
-## 从旧版（tiny_webdav_service）迁移
+## Migrating from the old version (tiny_webdav_service)
 
-旧版服务名 `tiny_webdav_server` 与旧二进制 `tiny_webdav_service.exe` 不再使用。
-新 Manager 的 `install` 会先清理旧服务再创建 `webdav_service_shell`；
-`uninstall` 也会同时清理旧服务。部署目录里的旧 exe 可手动删除。
+The old service name `tiny_webdav_server` and old binary `tiny_webdav_service.exe`
+are no longer used. The new Manager's `install` cleans up the old service before
+creating `webdav_service_shell`; `uninstall` also removes the old service. Old
+exe files left in the deployment directory can be deleted manually.
