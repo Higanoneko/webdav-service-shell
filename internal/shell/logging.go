@@ -30,6 +30,13 @@ func openLogger(logFile string) (*Logger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open log file %q: %w", logFile, err)
 	}
+	// Newly created files start with a UTF-8 BOM so legacy viewers that
+	// default to the system ANSI codepage (e.g. Windows PowerShell 5.1,
+	// old Notepad) detect UTF-8 instead of misreading it as GBK. Existing
+	// files are left untouched.
+	if fi, statErr := f.Stat(); statErr == nil && fi.Size() == 0 {
+		_, _ = f.Write([]byte{0xEF, 0xBB, 0xBF})
+	}
 	l := &Logger{file: f}
 	l.ev, _ = eventlog.Open(EventSource)
 	if l.ev == nil { // source not registered yet: try once, then open again

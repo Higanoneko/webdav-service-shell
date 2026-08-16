@@ -217,6 +217,28 @@ GitHub Release，Manager 可直接用于更新。
 
 ## Windows Service 生命周期（Shell 内部）
 
+## 日志
+
+服务日志写入 `logs\webdav.log`：Wrapper 自身的消息以 `[wrapper]` 前缀输出，
+webdav 的输出由 hacdias/webdav 的 zap 日志写入同一个文件。文件内容是 **UTF-8**
+（不存在 GBK 转换），但 hacdias/webdav 默认 `log.colors: true`，会在文件里留下
+ANSI 颜色码（形如 `ESC[34mINFO ESC[0m`，粘贴显示为 `[34mINFO[0m`）。要关掉
+颜色，在 `config.yaml` 里设置：
+
+```yaml
+log:
+  format: console
+  colors: false
+  outputs:
+    - stdout
+    - stderr
+```
+
+或直接用 `format: json` 输出结构化 JSON 日志。若日志里的中文在 Windows
+PowerShell 5.1 / 老版记事本中显示为乱码，是查看工具按 GBK 解码 UTF-8 所致：
+新版 Shell 会在新建日志文件时写入 UTF-8 BOM 帮助识别，或改用 PowerShell 7 /
+VS Code / Notepad（新版）查看。
+
 ### 启动
 
 ```text
